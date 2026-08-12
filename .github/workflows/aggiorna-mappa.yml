@@ -1,0 +1,65 @@
+name: Aggiorna e pubblica la mappa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Quattro volte al giorno, lontano dal minuto 0 che e' spesso congestionato.
+    - cron: "17 */6 * * *"
+      timezone: "Europe/Rome"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v6
+
+      - name: Prepara Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Verifica la carta forestale locale
+        run: python3 aggiorna_foreste.py --se-manca
+
+      - name: Scarica il meteo e genera la mappa
+        run: python3 mappa_territorio.py --hd --interattiva
+
+      - name: Verifica dati e pagina
+        run: python3 verifica_mappa.py index.html
+
+      - name: Prepara il sito
+        run: |
+          mkdir _site
+          cp index.html _site/index.html
+
+      - name: Configura GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Carica il sito
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Pubblica su GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

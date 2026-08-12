@@ -1,0 +1,26 @@
+# Il repository pubblicabile contiene solo il generatore e gli asset necessari.
+# I dataset grezzi e gli esperimenti locali restano fuori (oltre 800 MB).
+/*
+!/.gitignore
+!/README.md
+!/mappa_territorio.py
+!/aggiorna_foreste.py
+!/aggiorna_mappe.sh
+!/verifica_mappa.py
+!/test_mappa_browser.mjs
+!/index.html
+!/.github/
+!/assets/
+!/validazione/
+
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/aggiorna-mappa.yml
+
+/assets/*
+!/assets/foreste_marsica.png
+!/assets/foreste_marsica.json
+
+/validazione/*
+!/validazione/superficie.json
