@@ -805,11 +805,17 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .specie button { appearance:none; border:0; border-radius:7px; padding:8px 10px; cursor:pointer;
       background:transparent; color:#4d5850; font:700 12px/1 system-ui,sans-serif; transition:.15s ease; }
     .specie button[aria-pressed="true"] { background:white; color:#143e29; box-shadow:0 1px 5px rgba(0,0,0,.16); }
-    .giorni { min-width:0; }
+    .giorni { min-width:0; display:grid; grid-template-columns:auto 1fr; column-gap:9px; align-items:center; }
+    .tasto-play { width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0;
+      border:0; border-radius:50%; background:#e9ece6; color:#2c5b40; cursor:pointer; transition:.15s; }
+    .tasto-play[aria-pressed="true"] { background:var(--green); color:#fff; }
+    .tasto-play .icona-pausa { display:none; }
+    .tasto-play[aria-pressed="true"] .icona-play { display:none; }
+    .tasto-play[aria-pressed="true"] .icona-pausa { display:block; }
     #giorno { width:100%; margin:0; accent-color:var(--green); cursor:pointer; }
-    .tacche { display:flex; justify-content:space-between; padding:2px 2px 0; color:#647068; font-size:10px; }
+    .tacche { grid-column:2; display:flex; justify-content:space-between; padding:2px 2px 0; color:#647068; font-size:10px; }
     .tacche .parziale { color:#b07a2a; }
-    .stato { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; color:#58645c; font-size:11px; }
+    .stato { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; color:#58645c; font-size:11px; }
     #aggiornata { color:#6b776f; white-space:nowrap; }
     #riepilogo { font-weight:650; color:#34453a; }
     .base { display:flex; align-items:center; gap:3px; padding:3px; border-radius:8px; background:#e9ece6; }
@@ -829,6 +835,41 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .toggle-alberi[aria-pressed="true"] { color:#143e29; background:#dce9df; }
     .toggle-alberi[aria-pressed="true"]::before { background:#2e7049; }
     .toggle-alberi[aria-pressed="true"]::after { transform:translateX(11px); }
+    /* L'occhio vive fuori dai pannelli che nasconde (sotto lo zoom, come
+       controllo Leaflet): deve restare raggiungibile anche a vista pulita. */
+    .tasto-occhio { width:34px; height:34px; display:flex; align-items:center; justify-content:center; padding:0;
+      border:1px solid rgba(24,33,27,.2); border-radius:9px; background:rgba(251,250,246,.96);
+      color:#34453a; cursor:pointer; box-shadow:0 2px 8px rgba(20,36,25,.25); }
+    .tasto-occhio .occhio-chiuso { display:none; }
+    .tasto-occhio[aria-pressed="true"] .occhio-aperto { display:none; }
+    .tasto-occhio[aria-pressed="true"] .occhio-chiuso { display:block; }
+    body.senza-legende .pannello, body.senza-legende .legenda, body.senza-legende .lettura { display:none; }
+    .tasto-piu { position:absolute; z-index:1100; right:14px; bottom:152px; width:48px; height:48px;
+      display:flex; align-items:center; justify-content:center; border:0; border-radius:50%;
+      background:var(--green); color:#fff;
+      cursor:pointer; box-shadow:0 5px 16px rgba(20,36,25,.4); transition:transform .15s, background .15s; }
+    .tasto-piu[aria-pressed="true"] { background:#b3402e; transform:rotate(45deg); }
+    body.modo-aggiunta .leaflet-container { cursor:crosshair; }
+    .popup-ritrovamento { font-size:12px; line-height:1.45; }
+    .popup-ritrovamento img { display:block; max-width:220px; border-radius:7px; margin-top:6px; }
+    .popup-ritrovamento .elimina { display:block; appearance:none; border:0; border-radius:6px; margin-top:8px;
+      padding:5px 9px; cursor:pointer; background:#f3ded9; color:#8c2114; font:700 11px/1 system-ui,sans-serif; }
+    .modale { position:absolute; inset:0; z-index:1300; display:none; align-items:center; justify-content:center;
+      background:rgba(24,33,27,.45); }
+    .modale.aperta { display:flex; }
+    .scheda { display:flex; flex-direction:column; gap:10px; width:min(340px,92vw); max-height:88vh; overflow:auto;
+      background:var(--cream); border-radius:12px; padding:16px 18px 14px; box-shadow:0 14px 44px rgba(0,0,0,.4); }
+    .scheda h2 { margin:0; font-family:Georgia,serif; font-size:17px; }
+    .scheda .coordinate { margin:0; color:#526057; font-weight:650; font-size:12px; }
+    .scheda label { display:flex; flex-direction:column; gap:4px; font-weight:650; color:#34453a; font-size:12px; }
+    .scheda input, .scheda textarea { font:400 13px/1.4 system-ui,sans-serif; padding:7px 9px;
+      border:1px solid #c6cdc7; border-radius:7px; background:#fff; }
+    .scheda textarea { resize:vertical; }
+    .scheda .azioni { display:flex; justify-content:flex-end; gap:8px; margin-top:2px; }
+    .scheda .azioni button { appearance:none; border:0; border-radius:7px; padding:8px 13px; cursor:pointer;
+      font:700 12px/1 system-ui,sans-serif; }
+    .scheda .azioni .annulla { background:#e9ece6; color:#4d5850; }
+    .scheda .azioni .salva { background:var(--green); color:#fff; }
     .legenda { position:absolute; z-index:1000; right:14px; bottom:23px; width:230px; padding:10px 12px;
       border-radius:10px; background:rgba(251,250,246,.94); box-shadow:0 3px 16px rgba(20,36,25,.18); font-size:11px; }
     .legenda b { display:block; margin-bottom:6px; }
@@ -861,9 +902,11 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       .specie button { padding:12px 10px; }
       .base button { padding:9px 11px; }
       .toggle-alberi { padding:9px 9px; }
+      .tasto-play { width:34px; height:34px; }
       #giorno { height:30px; }
       .legenda { right:8px; bottom:20px; width:180px; font-size:10px; }
       .lettura { left:8px; bottom:84px; min-width:0; max-width:250px; font-size:11px; }
+      .tasto-piu { right:10px; bottom:150px; }
       .toast { bottom:160px; }
       .leaflet-control-layers { display:none; }
     }
@@ -879,6 +922,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         <button id="specie-mazze" data-specie="mazze" aria-pressed="false">Macrolepiota</button>
       </div>
       <div class="giorni">
+        <button class="tasto-play" id="tasto-play" aria-pressed="false" title="Riproduci l'evoluzione dei percentili" aria-label="Riproduci l'evoluzione dei percentili"><svg class="icona-play" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="icona-pausa" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M5 4h4v16H5zM15 4h4v16h-4z"/></svg></button>
         <input id="giorno" type="range" min="0" max="9" step="1" value="0" aria-label="Giorni avanti">
         <div class="tacche"><span>oggi</span><span>+1</span><span>+2</span><span>+3</span><span>+4</span><span>+5</span><span>+6</span><span>+7</span><span class="parziale">+8</span><span class="parziale">+9</span></div>
       </div>
@@ -888,13 +932,14 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         <button id="base-mappa" data-base="mappa" aria-pressed="true">Mappa</button>
         <button id="base-satellite" data-base="satellite" aria-pressed="false">Satellite</button>
       </div>
+      <button class="toggle-alberi" id="toggle-punteggio" aria-pressed="true">Percentili</button>
       <button class="toggle-alberi" id="toggle-alberi" aria-pressed="false">Specie arboree</button>
       <span class="nota-modello">Pioggia pesata · picco 12–16 giorni prima</span>
       <span id="aggiornata"></span>
       <span id="riepilogo">Calcolo…</span>
     </div>
   </section>
-  <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate.</span></div>
+  <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate; col tasto + segni un ritrovamento.</span></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="legenda"><b>Percentile stagionale</b>
     <div class="fascia"><span class="tacca" style="background:#006837"></span>90–100 · eccezionale</div>
@@ -902,6 +947,20 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     <div class="fascia"><span class="tacca" style="background:#fee08b"></span>50–75 · sopra la tipica</div>
     <div class="fascia"><span class="tacca" style="background:#ef6548"></span>25–50 · sotto la tipica</div>
     <div class="fascia"><span class="tacca" style="background:#a50026"></span>0–25 · da evitare</div>
+  </div>
+  <button class="tasto-piu" id="tasto-piu" aria-pressed="false" title="Registra un ritrovamento" aria-label="Registra un ritrovamento"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+  <div class="modale" id="modale-ritrovamento" role="dialog" aria-modal="true" aria-labelledby="titolo-scheda">
+    <form class="scheda" id="scheda-ritrovamento">
+      <h2 id="titolo-scheda">🍄 Nuovo ritrovamento</h2>
+      <p class="coordinate" id="scheda-coordinate"></p>
+      <label>Data del ritrovamento<input type="date" id="campo-data" required></label>
+      <label>Descrizione<textarea id="campo-descrizione" rows="3" placeholder="Specie, quantita', note sul posto…"></textarea></label>
+      <label>Foto (facoltativa)<input type="file" id="campo-foto" accept="image/*"></label>
+      <div class="azioni">
+        <button type="button" class="annulla" id="annulla-ritrovamento">Annulla</button>
+        <button type="submit" class="salva">Salva</button>
+      </div>
+    </form>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -918,6 +977,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     let specieScelta = parametri.get('specie') === 'mazze' ? 'mazze' : 'porcini';
     let baseScelta = parametri.get('base') === 'satellite' ? 'satellite' : 'mappa';
     let alberiVisibili = parametri.get('alberi') === '1';
+    let punteggioVisibile = parametri.get('punteggio') !== '0';
+    let legendeNascoste = parametri.get('legende') === '0';
     let ultimoPunto = null;
     let tokenRender = 0, superficie = null;
     const cache = new Map();
@@ -1050,7 +1111,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     function scegliSpecie(v) { if (v!=='porcini'&&v!=='mazze') return; specieScelta=v; programmaRender(); }
     function aggiornaStileSuperficie() {
       if (!superficie?.getElement()) return;
-      superficie.setOpacity(alberiVisibili ? .34 : baseScelta==='satellite' ? .56 : .70);
+      superficie.setOpacity(!punteggioVisibile ? 0
+        : alberiVisibili ? .34 : baseScelta==='satellite' ? .56 : .70);
       superficie.getElement().style.mixBlendMode=baseScelta==='satellite' ? 'normal' : 'multiply';
     }
     function scegliBase(v) {
@@ -1073,10 +1135,59 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       aggiornaStileSuperficie();
       if (ultimoPunto) mostraValori({latlng:ultimoPunto});
     }
-    document.getElementById('giorno').addEventListener('input',e => scegliGiorno(e.target.value));
+    // Il punteggio si spegne con un clic: sotto i colori resta la carta nuda,
+    // per leggere strade e sentieri senza il velo rosso-verde.
+    function scegliPunteggio(visibile) {
+      punteggioVisibile=Boolean(visibile);
+      document.getElementById('toggle-punteggio').setAttribute('aria-pressed',String(punteggioVisibile));
+      document.body.dataset.punteggio=String(punteggioVisibile);
+      aggiornaStileSuperficie();
+    }
+    // L'occhio spoglia la vista: via il pannello dei controlli, la legenda e
+    // il riquadro di lettura, resta solo la mappa. L'occhio stesso sta fuori
+    // da tutto cio' che nasconde, quindi riporta sempre indietro.
+    function scegliLegende(nascoste) {
+      legendeNascoste=Boolean(nascoste);
+      const bottone=document.getElementById('nascondi-legende');
+      if (bottone) bottone.setAttribute('aria-pressed',String(legendeNascoste));
+      document.body.classList.toggle('senza-legende',legendeNascoste);
+    }
+    const controlloLegende=L.control({position:'topleft'});
+    controlloLegende.onAdd=function() {
+      const bottone=L.DomUtil.create('button','tasto-occhio');
+      bottone.id='nascondi-legende'; bottone.type='button';
+      bottone.title='Mostra o nascondi pannelli e legende';
+      bottone.setAttribute('aria-label','Mostra o nascondi pannelli e legende');
+      bottone.setAttribute('aria-pressed','false');
+      bottone.innerHTML='<svg class="occhio-aperto" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'+
+        '<svg class="occhio-chiuso" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+      L.DomEvent.disableClickPropagation(bottone);
+      bottone.addEventListener('click',() => scegliLegende(!legendeNascoste));
+      return bottone;
+    };
+    controlloLegende.addTo(mappa);
+    // Il play scorre i giorni in ciclo: si vede l'evoluzione dei percentili
+    // senza trascinare il cursore. Dopo il primo giro i raster sono tutti in
+    // cache, quindi l'animazione diventa fluida. Toccare il cursore a mano
+    // riprende il controllo e ferma la riproduzione.
+    let riproduzione=null;
+    function fermaRiproduzione() {
+      if (!riproduzione) return;
+      clearInterval(riproduzione); riproduzione=null;
+      document.getElementById('tasto-play').setAttribute('aria-pressed','false');
+    }
+    function avviaRiproduzione() {
+      if (riproduzione) return;
+      document.getElementById('tasto-play').setAttribute('aria-pressed','true');
+      if (giornoScelto>=9) scegliGiorno(0);
+      riproduzione=setInterval(() => scegliGiorno(giornoScelto>=9 ? 0 : giornoScelto+1),900);
+    }
+    document.getElementById('tasto-play').addEventListener('click',() => riproduzione ? fermaRiproduzione() : avviaRiproduzione());
+    document.getElementById('giorno').addEventListener('input',e => { fermaRiproduzione(); scegliGiorno(e.target.value); });
     document.querySelectorAll('[data-specie]').forEach(b => b.addEventListener('click',() => scegliSpecie(b.dataset.specie)));
     document.querySelectorAll('[data-base]').forEach(b => b.addEventListener('click',() => scegliBase(b.dataset.base)));
     document.getElementById('toggle-alberi').addEventListener('click',() => scegliAlberi(!alberiVisibili));
+    document.getElementById('toggle-punteggio').addEventListener('click',() => scegliPunteggio(!punteggioVisibile));
 
     function mostraValori(e) {
       if (!bounds.contains(e.latlng)) return;
@@ -1120,8 +1231,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     // le cose, mostra i valori e copia le coordinate.
     const schermoTattile=window.matchMedia('(pointer: coarse)').matches;
     const MESSAGGIO_VUOTO=schermoTattile
-      ? 'Tocca la mappa per leggere i valori nel punto; il tocco copia anche le coordinate.'
-      : 'Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate.';
+      ? 'Tocca la mappa per leggere i valori nel punto; il tocco copia anche le coordinate. Col tasto + segni un ritrovamento.'
+      : 'Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate; col tasto + segni un ritrovamento.';
     document.querySelector('#lettura .vuoto').textContent=MESSAGGIO_VUOTO;
 
     let attesaToast=null;
@@ -1133,12 +1244,142 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       attesaToast=setTimeout(() => toast.classList.remove('visibile'),durata||3000);
     }
 
+    // I ritrovamenti personali: salvati nel browser (localStorage), quindi
+    // restano da una visita all'altra anche se la pagina viene rigenerata,
+    // ma non lasciano mai il dispositivo. La foto viene ridotta prima del
+    // salvataggio: lo spazio disponibile e' di pochi megabyte in tutto.
+    const CHIAVE_RITROVAMENTI='mushitor_ritrovamenti';
+    let ritrovamenti=[];
+    try { ritrovamenti=JSON.parse(localStorage.getItem(CHIAVE_RITROVAMENTI)) || []; } catch (errore) { ritrovamenti=[]; }
+    mappa.createPane('ritrovamenti');
+    mappa.getPane('ritrovamenti').style.zIndex=460;
+    const livelloRitrovamenti=L.layerGroup().addTo(mappa);
+    let modoAggiunta=false, puntoScheda=null;
+
+    function salvaRitrovamenti() {
+      try { localStorage.setItem(CHIAVE_RITROVAMENTI,JSON.stringify(ritrovamenti)); return true; }
+      catch (errore) { return false; }
+    }
+    function testoSicuro(testo) {
+      const div=document.createElement('div'); div.textContent=testo; return div.innerHTML;
+    }
+    function eliminaRitrovamento(id) {
+      ritrovamenti=ritrovamenti.filter(r => r.id!==id);
+      salvaRitrovamenti(); disegnaRitrovamenti();
+    }
+    function popupRitrovamento(r) {
+      const div=document.createElement('div');
+      div.className='popup-ritrovamento';
+      const quando=r.data ? new Intl.DateTimeFormat('it-IT',{dateStyle:'long'}).format(new Date(r.data+'T12:00:00')) : 'data non indicata';
+      div.innerHTML='<b>🍄 Ritrovamento</b> · '+quando+
+        '<br><span style="color:#647068">'+r.lat.toFixed(5)+' N · '+r.lon.toFixed(5)+' E</span>'+
+        (r.descrizione ? '<br>'+testoSicuro(r.descrizione) : '')+
+        (r.foto ? '<img src="'+r.foto+'" alt="foto del ritrovamento">' : '');
+      const elimina=document.createElement('button');
+      elimina.className='elimina'; elimina.type='button'; elimina.textContent='Elimina questo ritrovamento';
+      elimina.addEventListener('click',() => {
+        eliminaRitrovamento(r.id); mappa.closePopup();
+        mostraToast('Ritrovamento eliminato');
+      });
+      div.appendChild(elimina);
+      return div;
+    }
+    function disegnaRitrovamenti() {
+      livelloRitrovamenti.clearLayers();
+      ritrovamenti.forEach(r => L.circleMarker([r.lat,r.lon],{
+        pane:'ritrovamenti', radius:7, color:'#7a1410', weight:2,
+        fillColor:'#d92b1f', fillOpacity:.95
+      }).bindPopup(() => popupRitrovamento(r),{maxWidth:250}).addTo(livelloRitrovamenti));
+      document.body.dataset.ritrovamenti=String(ritrovamenti.length);
+    }
+    function comprimiFoto(file) {
+      return new Promise((risolvi,fallisci) => {
+        const lettore=new FileReader();
+        lettore.onerror=() => fallisci(new Error('foto non leggibile'));
+        lettore.onload=() => {
+          const immagine=new Image();
+          immagine.onload=() => {
+            const scala=Math.min(1,900/Math.max(immagine.width,immagine.height));
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(immagine.width*scala));
+            canvas.height=Math.max(1,Math.round(immagine.height*scala));
+            canvas.getContext('2d').drawImage(immagine,0,0,canvas.width,canvas.height);
+            risolvi(canvas.toDataURL('image/jpeg',.78));
+          };
+          immagine.onerror=() => fallisci(new Error('foto non leggibile'));
+          immagine.src=lettore.result;
+        };
+        lettore.readAsDataURL(file);
+      });
+    }
+    function dataLocale() {
+      const adesso=new Date();
+      return adesso.getFullYear()+'-'+String(adesso.getMonth()+1).padStart(2,'0')+'-'+String(adesso.getDate()).padStart(2,'0');
+    }
+    function apriScheda(latlng) {
+      puntoScheda=latlng;
+      document.getElementById('scheda-coordinate').textContent=latlng.lat.toFixed(5)+' N · '+latlng.lng.toFixed(5)+' E';
+      document.getElementById('campo-data').value=dataLocale();
+      document.getElementById('campo-descrizione').value='';
+      document.getElementById('campo-foto').value='';
+      document.getElementById('modale-ritrovamento').classList.add('aperta');
+      document.getElementById('campo-descrizione').focus();
+    }
+    function chiudiScheda() {
+      puntoScheda=null;
+      document.getElementById('modale-ritrovamento').classList.remove('aperta');
+    }
+    function attivaModoAggiunta(attivo) {
+      modoAggiunta=Boolean(attivo);
+      document.getElementById('tasto-piu').setAttribute('aria-pressed',String(modoAggiunta));
+      document.body.classList.toggle('modo-aggiunta',modoAggiunta);
+      if (modoAggiunta) mostraToast('Tocca il punto esatto del ritrovamento sulla mappa',4000);
+    }
+    document.getElementById('tasto-piu').addEventListener('click',() => attivaModoAggiunta(!modoAggiunta));
+    document.getElementById('annulla-ritrovamento').addEventListener('click',chiudiScheda);
+    document.getElementById('modale-ritrovamento').addEventListener('click',e => {
+      if (e.target===e.currentTarget) chiudiScheda();
+    });
+    document.addEventListener('keydown',e => {
+      if (e.key!=='Escape') return;
+      chiudiScheda(); attivaModoAggiunta(false);
+    });
+    document.getElementById('scheda-ritrovamento').addEventListener('submit',async e => {
+      e.preventDefault();
+      if (!puntoScheda) { chiudiScheda(); return; }
+      const nuovo={
+        id:Date.now()+'-'+Math.random().toString(36).slice(2,8),
+        lat:puntoScheda.lat, lon:puntoScheda.lng,
+        data:document.getElementById('campo-data').value || dataLocale(),
+        descrizione:document.getElementById('campo-descrizione').value.trim(),
+        foto:null,
+      };
+      const file=document.getElementById('campo-foto').files[0];
+      if (file) {
+        try { nuovo.foto=await comprimiFoto(file); }
+        catch (errore) { mostraToast('Foto non leggibile: salvo senza foto',4000); }
+      }
+      ritrovamenti.push(nuovo);
+      let messaggio='🍄 Ritrovamento segnato sulla mappa';
+      if (!salvaRitrovamenti()) {
+        if (nuovo.foto) {
+          nuovo.foto=null;
+          if (salvaRitrovamenti()) messaggio='Spazio del browser pieno: salvato senza foto';
+          else { ritrovamenti.pop(); messaggio='Salvataggio non riuscito: spazio del browser esaurito'; }
+        } else { ritrovamenti.pop(); messaggio='Salvataggio non riuscito: spazio del browser esaurito'; }
+      }
+      disegnaRitrovamenti();
+      chiudiScheda();
+      mostraToast(messaggio,4000);
+    });
+
     // Un clic (o un tocco) copia le coordinate del punto, pronte da
     // incollare in un navigatore; la finestrella conferma per qualche
     // secondo. Se il browser nega gli appunti, le coordinate restano
     // leggibili nella finestrella piu' a lungo, da copiare a mano.
     mappa.on('click',e => {
       if (!bounds.contains(e.latlng)) return;
+      if (modoAggiunta) { attivaModoAggiunta(false); apriScheda(e.latlng); return; }
       const testo=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);
       if (navigator.clipboard && navigator.clipboard.writeText)
         navigator.clipboard.writeText(testo).then(
@@ -1156,13 +1397,18 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         hour:'2-digit',minute:'2-digit'}).format(new Date(dati.generata));
 
     window.__funghiMap={
-      scegliGiorno, scegliSpecie, scegliBase, scegliAlberi, tipoForesta,
+      scegliGiorno, scegliSpecie, scegliBase, scegliAlberi, scegliPunteggio,
+      scegliLegende, tipoForesta, apriScheda, eliminaRitrovamento,
+      ritrovamenti:() => ritrovamenti.slice(),
       stato:() => ({giorno:giornoScelto,specie:specieScelta,rendered:document.body.dataset.rendered,
-        base:baseScelta,alberi:alberiVisibili,data:dati.giorni[giornoScelto].data,cache:cache.size}),
+        base:baseScelta,alberi:alberiVisibili,punteggio:punteggioVisibile,legendeNascoste,
+        riproduzione:Boolean(riproduzione),
+        ritrovamenti:ritrovamenti.length,data:dati.giorni[giornoScelto].data,cache:cache.size}),
       campione:(la,lo) => { const c=campiCorrenti(); return {percentile:interpolato(la,lo,c.percentile),
         moltiplicatore:interpolato(la,lo,c.moltiplicatore),pioggia:interpolato(la,lo,c.pioggia),quota:interpolato(la,lo,c.quota)}; }
     };
-    scegliBase(baseScelta); scegliAlberi(alberiVisibili); aggiornaTesti(); renderizza();
+    scegliBase(baseScelta); scegliAlberi(alberiVisibili); scegliPunteggio(punteggioVisibile);
+    scegliLegende(legendeNascoste); disegnaRitrovamenti(); aggiornaTesti(); renderizza();
 
     // Modalita' usata dal test headless: aziona proprio i controlli della
     // pagina, aspetta ogni nuovo raster e lascia il risultato nel DOM.
@@ -1190,6 +1436,32 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
             viste++;
           }
         }
+        // i controlli nuovi: punteggio spegnibile, legende nascondibili,
+        // un ritrovamento salvato e poi eliminato (localStorage pulito)
+        document.querySelector('#toggle-punteggio').click();
+        if (window.__funghiMap.stato().punteggio!==false) throw new Error('toggle punteggio');
+        document.querySelector('#toggle-punteggio').click();
+        document.querySelector('#nascondi-legende').click();
+        if (!document.body.classList.contains('senza-legende') ||
+            getComputedStyle(document.querySelector('.pannello')).display!=='none') throw new Error('nascondi legende');
+        document.querySelector('#nascondi-legende').click();
+        const giornoPartenza=window.__funghiMap.stato().giorno;
+        document.querySelector('#tasto-play').click();
+        if (!window.__funghiMap.stato().riproduzione) throw new Error('play non avviato');
+        for (let i=0;i<100 && window.__funghiMap.stato().giorno===giornoPartenza;i++) await aspetta(50);
+        if (window.__funghiMap.stato().giorno===giornoPartenza) throw new Error('play non avanza');
+        document.querySelector('#tasto-play').click();
+        if (window.__funghiMap.stato().riproduzione) throw new Error('play non fermato');
+        const contatorePrima=window.__funghiMap.stato().ritrovamenti;
+        window.__funghiMap.apriScheda(L.latLng(42.03,13.43));
+        document.querySelector('#campo-descrizione').value='autotest';
+        document.querySelector('#scheda-ritrovamento').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        for (let i=0;i<100 && window.__funghiMap.stato().ritrovamenti!==contatorePrima+1;i++) await aspetta(20);
+        const aggiunto=window.__funghiMap.ritrovamenti().find(r => r.descrizione==='autotest');
+        if (!aggiunto || window.__funghiMap.stato().ritrovamenti!==contatorePrima+1)
+          throw new Error('ritrovamento non salvato');
+        window.__funghiMap.eliminaRitrovamento(aggiunto.id);
+        if (window.__funghiMap.stato().ritrovamenti!==contatorePrima) throw new Error('ritrovamento non eliminato');
         risultato.dataset.status='pass'; risultato.dataset.viste=String(viste);
         risultato.textContent='PASS '+viste+' viste';
       } catch (errore) {

@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const brave = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+// Qualsiasi Chromium va bene: BROWSER_BIN permette di indicarne un altro
+// (es. Chrome o Edge su Windows) senza toccare il file.
+const brave = process.env.BROWSER_BIN || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const pagina = resolve(process.argv[2] || 'index.html');
 const indirizzoPagina = pathToFileURL(pagina).href;
 const screenshotOggi = resolve(process.argv[3] || 'test_mappa_oggi_porcini.png');
@@ -260,9 +262,53 @@ try {
   const hoverFinale=await valuta(cdp,"document.querySelector('#lettura').textContent");
   if (!hoverFinale.includes('Macrolepiota') || hoverFinale.includes('Porcini:'))
     throw new Error('Hover non aggiornato dopo il cambio specie: '+hoverFinale);
+
+  // le funzioni aggiunte: punteggio spegnibile con un clic, legende
+  // nascondibili con la casella, un ritrovamento salvato con la scheda,
+  // disegnato come puntino rosso e poi eliminato (localStorage ripulito)
+  const funzioniNuove=await valutaDiretta(cdp,`(async () => {
+    const attesa=ms => new Promise(r => setTimeout(r,ms));
+    const f=window.__funghiMap;
+    document.querySelector('#toggle-punteggio').click();
+    const punteggioSpento=f.stato().punteggio===false &&
+      [...document.querySelectorAll('.leaflet-image-layer')].some(img => img.style.opacity==='0');
+    document.querySelector('#toggle-punteggio').click();
+    const punteggioRiacceso=f.stato().punteggio===true;
+    document.querySelector('#nascondi-legende').click();
+    const legendeNascoste=document.body.classList.contains('senza-legende') &&
+      getComputedStyle(document.querySelector('.legenda')).display==='none' &&
+      getComputedStyle(document.querySelector('.pannello')).display==='none' &&
+      getComputedStyle(document.querySelector('#nascondi-legende')).display!=='none';
+    document.querySelector('#nascondi-legende').click();
+    const giornoPartenza=f.stato().giorno;
+    document.querySelector('#tasto-play').click();
+    const playAvviato=f.stato().riproduzione===true &&
+      document.querySelector('#tasto-play').getAttribute('aria-pressed')==='true';
+    for (let i=0;i<100 && f.stato().giorno===giornoPartenza;i++) await attesa(50);
+    const playAvanza=f.stato().giorno!==giornoPartenza;
+    document.querySelector('#tasto-play').click();
+    const playFermato=f.stato().riproduzione===false;
+    f.scegliGiorno(9);
+    for (let i=0;i<100 && document.body.dataset.rendered!=='true';i++) await attesa(50);
+    const prima=f.stato().ritrovamenti;
+    f.apriScheda(L.latLng(42.03,13.43));
+    const modaleAperta=document.querySelector('#modale-ritrovamento').classList.contains('aperta');
+    document.querySelector('#campo-descrizione').value='test-browser';
+    document.querySelector('#scheda-ritrovamento').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    for (let i=0;i<100 && f.stato().ritrovamenti!==prima+1;i++) await attesa(20);
+    const salvato=f.stato().ritrovamenti===prima+1;
+    const pannelloRitrovamenti=Boolean(document.querySelector('.leaflet-ritrovamenti-pane canvas'));
+    const registrato=f.ritrovamenti().find(r => r.descrizione==='test-browser');
+    if (registrato) f.eliminaRitrovamento(registrato.id);
+    const ripulito=f.stato().ritrovamenti===prima;
+    return {punteggioSpento,punteggioRiacceso,legendeNascoste,playAvviato,playAvanza,playFermato,modaleAperta,salvato,pannelloRitrovamenti,ripulito};
+  })()`);
+  if (!Object.values(funzioniNuove).every(Boolean))
+    throw new Error('Funzioni nuove non valide: '+JSON.stringify(funzioniNuove));
+
   const sizeSette=await screenshot(cdp,screenshotSette);
   console.log(JSON.stringify({ok:true,visteVerificate:viste.length,hover,iniziale,tipoForesta:tipoForesta.testo,finale,
-    hoverFinale,hoverForesta,screenshots:{oggi:sizeOggi,macrolepiotaSette:sizeSette,foreste:sizeForeste},viste},null,2));
+    hoverFinale,hoverForesta,funzioniNuove,screenshots:{oggi:sizeOggi,macrolepiotaSette:sizeSette,foreste:sizeForeste},viste},null,2));
 } finally {
   if (cdp) cdp.chiudi();
   browser.kill('SIGTERM');
