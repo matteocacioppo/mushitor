@@ -766,6 +766,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     #giorno { width:100%; margin:0; accent-color:var(--green); cursor:pointer; }
     .tacche { display:flex; justify-content:space-between; padding:2px 2px 0; color:#647068; font-size:10px; }
     .stato { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; color:#58645c; font-size:11px; }
+    #aggiornata { color:#6b776f; white-space:nowrap; }
     #riepilogo { font-weight:650; color:#34453a; }
     .base { display:flex; align-items:center; gap:3px; padding:3px; border-radius:8px; background:#e9ece6; }
     .base span { padding:0 5px 0 3px; color:#59645d; font-weight:650; }
@@ -828,6 +829,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       </div>
       <button class="toggle-alberi" id="toggle-alberi" aria-pressed="false">Specie arboree</button>
       <span class="nota-modello">Pioggia accumulata 21–7 giorni prima</span>
+      <span id="aggiornata"></span>
       <span id="riepilogo">Calcolo…</span>
     </div>
   </section>
@@ -1045,6 +1047,12 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     mappa.on('mousemove click',mostraValori);
     mappa.on('mouseout',() => { ultimoPunto=null; document.getElementById('lettura').innerHTML='<span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti.</span>'; });
     L.control.scale({imperial:false,position:'bottomright'}).addTo(mappa);
+
+    // La data di generazione resta visibile: se gli aggiornamenti automatici
+    // si fermano, chi guarda la pagina deve poterlo capire al volo.
+    document.getElementById('aggiornata').textContent='agg. '+
+      new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',
+        hour:'2-digit',minute:'2-digit'}).format(new Date(dati.generata));
 
     window.__funghiMap={
       scegliGiorno, scegliSpecie, scegliBase, scegliAlberi, tipoForesta,

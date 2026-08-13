@@ -37,7 +37,12 @@ Il workflow `.github/workflows/aggiorna-mappa.yml` parte:
 Ogni esecuzione riscarica il meteo, rigenera `index.html`, esegue i controlli e
 pubblica solo la pagina risultante su GitHub Pages. Se un blocco meteo manca, il
 programma fallisce e non sostituisce il sito valido precedente con una mappa
-parziale.
+parziale. `index.html` non è versionato: è un prodotto della pipeline, non un
+sorgente.
+
+Nei repository pubblici GitHub disattiva i cron dopo 60 giorni senza commit;
+il job `keepalive` del workflow crea un commit vuoto ogni ~45 giorni per
+mantenere acceso l'aggiornamento automatico.
 
 ## Prova locale
 
@@ -45,7 +50,7 @@ Non ci sono dipendenze Python esterne:
 
 ```bash
 python3 aggiorna_foreste.py --se-manca
-python3 mappa_territorio.py --hd --interattiva
+python3 mappa_territorio.py --interattiva
 python3 verifica_mappa.py index.html
 python3 -m http.server 8000
 ```

@@ -35,7 +35,7 @@ jobs:
         run: python3 aggiorna_foreste.py --se-manca
 
       - name: Scarica il meteo e genera la mappa
-        run: python3 mappa_territorio.py --hd --interattiva
+        run: python3 mappa_territorio.py --interattiva
 
       - name: Verifica dati e pagina
         run: python3 verifica_mappa.py index.html
@@ -47,6 +47,10 @@ jobs:
 
       - name: Configura GitHub Pages
         uses: actions/configure-pages@v6
+        with:
+          # Attiva Pages da solo alla prima esecuzione: niente click nelle
+          # impostazioni del repository.
+          enablement: true
 
       - name: Carica il sito
         uses: actions/upload-pages-artifact@v5
@@ -63,3 +67,30 @@ jobs:
       - name: Pubblica su GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # GitHub spegne i cron nei repository pubblici dopo 60 giorni senza commit
+  # (le esecuzioni del workflow non contano come attivita'). Un commit vuoto
+  # ogni ~45 giorni tiene acceso l'aggiornamento automatico. I push fatti col
+  # token del workflow non riavviano il workflow stesso, quindi niente cicli.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v6
+
+      - name: Commit vuoto se l'ultimo ha piu' di 45 giorni
+        run: |
+          ultimo=$(git log -1 --format=%ct)
+          adesso=$(date +%s)
+          eta_giorni=$(( (adesso - ultimo) / 86400 ))
+          if [ "$eta_giorni" -ge 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Tiene attivo l'aggiornamento pianificato"
+            git push
+          else
+            echo "ultimo commit di $eta_giorni giorni fa: nessun bisogno"
+          fi

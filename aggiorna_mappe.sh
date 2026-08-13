@@ -11,11 +11,11 @@ set -u
 cd "$(dirname "$0")"
 
 echo "Scarico il meteo aggiornato e preparo la mappa da oggi a +7 giorni..."
-echo "(qualche minuto: sono 1748 punti, e il servizio limita il traffico)"
+echo "(176 punti in una richiesta sola: di solito basta qualche secondo)"
 echo
 
-python3 aggiorna_foreste.py --se-manca
-python3 mappa_territorio.py --hd --interattiva
+python3 aggiorna_foreste.py --se-manca || exit $?
+python3 mappa_territorio.py --interattiva
 ESITO=$?
 
 if [ $ESITO -ne 0 ]; then
