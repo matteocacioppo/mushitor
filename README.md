@@ -44,6 +44,22 @@ Nei repository pubblici GitHub disattiva i cron dopo 60 giorni senza commit;
 il job `keepalive` del workflow crea un commit vuoto ogni ~45 giorni per
 mantenere acceso l'aggiornamento automatico.
 
+## Protezione con password
+
+Online va solo la versione cifrata della pagina (`proteggi_pagina.py`:
+AES-256-GCM, chiave derivata con PBKDF2). Chi non ha la password vede solo la
+schermata di accesso; il browser decifra in locale e ricorda la password sul
+dispositivo. La password vive nel segreto `PAGINA_PASSWORD` del repository:
+per cambiarla, `gh secret set PAGINA_PASSWORD` e poi rilanciare il workflow.
+Senza segreto il workflow fallisce: la pagina in chiaro non viene mai
+pubblicata per sbaglio.
+
+Attenzione al perimetro: la password protegge **solo la pagina pubblicata**.
+Il codice, il modello (`validazione/superficie.json`) e la carta forestale
+restano leggibili nel repository pubblico; chiunque puo' rigenerare una mappa
+per conto suo. Per nascondere anche quelli servirebbe un repository privato
+(con un piano GitHub che includa Pages).
+
 ## Prova locale
 
 Non ci sono dipendenze Python esterne:

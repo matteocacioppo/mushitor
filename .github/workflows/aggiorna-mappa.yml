@@ -40,10 +40,17 @@ jobs:
       - name: Verifica dati e pagina
         run: python3 verifica_mappa.py index.html
 
-      - name: Prepara il sito
-        run: |
-          mkdir _site
-          cp index.html _site/index.html
+      - name: Installa la libreria di cifratura
+        run: python3 -m pip install --quiet cryptography
+
+      # La pagina in chiaro non lascia mai il runner: online va solo la
+      # versione cifrata. La password e' un segreto del repository
+      # (Settings -> Secrets -> Actions -> PAGINA_PASSWORD) e GitHub la
+      # maschera nei log; senza segreto il passo fallisce e non pubblica.
+      - name: Proteggi la pagina con la password
+        env:
+          PAGINA_PASSWORD: ${{ secrets.PAGINA_PASSWORD }}
+        run: python3 proteggi_pagina.py index.html _site/index.html
 
       - name: Configura GitHub Pages
         uses: actions/configure-pages@v6

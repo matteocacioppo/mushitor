@@ -4,6 +4,7 @@
 !/.gitignore
 !/README.md
 !/mappa_territorio.py
+!/proteggi_pagina.py
 !/aggiorna_foreste.py
 !/aggiorna_mappe.sh
 !/verifica_mappa.py
