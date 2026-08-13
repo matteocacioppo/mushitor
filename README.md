@@ -1,4 +1,6 @@
-# Mappa funghi · Marsica
+# Mushitor
+
+Mappa dei funghi per la Marsica.
 
 Mappa interattiva per confrontare, da oggi a sette giorni avanti, le condizioni
 per porcini e *Macrolepiota*. Il colore e i valori sotto il mouse sono una

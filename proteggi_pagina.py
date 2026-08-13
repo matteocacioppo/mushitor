@@ -42,7 +42,7 @@ PAGINA_ACCESSO = """<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Accesso</title>
+  <title>Mushitor</title>
   <style>
     html, body { height:100%; margin:0; }
     body { display:flex; align-items:center; justify-content:center;
@@ -61,7 +61,7 @@ PAGINA_ACCESSO = """<!doctype html>
 </head>
 <body>
   <form id="modulo">
-    <h1>Pagina riservata</h1>
+    <h1>Mushitor</h1>
     <input id="password" type="password" autocomplete="current-password"
            placeholder="Password" autofocus>
     <p class="errore" id="errore"></p>

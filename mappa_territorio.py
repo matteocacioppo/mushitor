@@ -743,7 +743,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mappa funghi · Marsica</title>
+  <title>Mushitor · Marsica</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     :root { color-scheme: light; --ink:#18211b; --cream:#fbfaf6; --green:#245a3c; }
@@ -811,7 +811,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
 <body data-giorno="0" data-specie="porcini" data-rendered="false">
   <div id="mappa"></div>
   <section class="pannello" aria-label="Controlli della previsione">
-    <div class="testata"><h1>Mappa funghi · Marsica</h1><span id="data-scelta"></span></div>
+    <div class="testata"><h1>Mushitor · Marsica</h1><span id="data-scelta"></span></div>
     <div class="riga">
       <div class="specie" role="group" aria-label="Specie">
         <button id="specie-porcini" data-specie="porcini" aria-pressed="true">Porcini</button>
