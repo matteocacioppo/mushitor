@@ -6,8 +6,9 @@ La mappa del territorio: il punteggio, punto per punto, sulla Marsica.
     python3 mappa_territorio.py --passo 0.03 --bersaglio mazze
 
 Chiede a un servizio meteo la pioggia giornaliera su una griglia di punti,
-somma quella caduta fra 21 e 7 giorni prima, e per ogni punto legge il
-moltiplicatore sulla superficie continua ricavata dai dati.
+la somma con i pesi trapezoidali della finestra (peso pieno 12-16 giorni
+prima, rampe ai lati: vedi validazione/studio_finestra.py), e per ogni punto
+legge il moltiplicatore sulla superficie continua ricavata dai dati.
 
 Il risultato e' una mappa: dove conviene andare, oggi, in questa zona.
 
@@ -155,16 +156,36 @@ def chiedi_blocco(punti, giorni_passati, tentativi=6):
     raise RuntimeError("richiesta fallita dopo tutti i tentativi")
 
 
-def somma_finestra(giornaliera, giorno, da, a):
+def somma_pesata(giornaliera, giorno, pesi, oggi):
+    """La pioggia che conta: ogni giorno di ritardo pesato dal trapezio.
+
+    I pesi vengono da superficie.json e sono gli stessi usati per addestrare
+    la superficie: peso pieno 12-16 giorni prima, rampe lineari ai lati.
+    Con la finestra netta di prima un temporale intero entrava o usciva dalla
+    somma da un giorno all'altro e il percentile saltava anche di 30 punti;
+    con le rampe entra ed esce al 10% al giorno.
+
+    Le date oltre `oggi` sono pioggia non ancora caduta: contano zero senza
+    essere "dati mancanti" (la coda recente della finestra pesa al massimo il
+    7% del totale a +7 giorni; i refresh ogni sei ore la incorporano man mano
+    che cade). Solo i giorni passati assenti dall'archivio sono mancanti
+    davvero, e oltre il 15% del peso la somma non e' piu' affidabile.
+    """
     totale = 0.0
-    mancanti = 0
-    for indietro in range(da, a):
+    peso_mancante = 0.0
+    peso_totale = 0.0
+    for indietro, peso in enumerate(pesi):
+        if peso <= 0:
+            continue
+        peso_totale += peso
         data = giorno - datetime.timedelta(days=indietro)
         if data in giornaliera:
-            totale += giornaliera[data]
-        else:
-            mancanti += 1
-    return None if mancanti > 3 else totale
+            totale += peso * giornaliera[data]
+        elif data <= oggi:
+            peso_mancante += peso
+    if peso_mancante > 0.15 * peso_totale:
+        return None
+    return totale
 
 
 def in_date(blocco):
@@ -476,7 +497,7 @@ def disegna_html(lat, lon, percentile, moltiplicatore, pioggia, quota,
         "riferimenti": riferimento,
         "giorno": giorno.isoformat(),
         "bersaglio": bersaglio,
-        "finestra": "pioggia fra 21 e 7 giorni prima",
+        "finestra": "pioggia pesata, picco 12-16 giorni prima",
     }
     dati_json = json.dumps(dati, ensure_ascii=False)
     passo_lat = (lat[1] - lat[0]) if len(lat) > 1 else 0.02
@@ -602,7 +623,7 @@ def disegna_html(lat, lon, percentile, moltiplicatore, pioggia, quota,
       return '<strong>Lat ' + latitudine.toFixed(5) + ' N · Lon ' + longitudine.toFixed(5) + ' E</strong>' +
         '<br>Percentile: <b>' + p.toFixed(1) + '%</b>' +
         '<br>Moltiplicatore: ' + m.toFixed(2) + '×' +
-        '<br>Pioggia (21–7 giorni prima): ' + (r === null ? 'n.d.' : r.toFixed(1) + ' mm') +
+        '<br>Pioggia pesata: ' + (r === null ? 'n.d.' : r.toFixed(1) + ' mm') +
         '<br>Quota: ' + (q === null ? 'n.d.' : q.toFixed(0) + ' m') +
         '<br><small>valori interpolati sulla superficie</small>';
     }
@@ -664,13 +685,13 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
              for la, lo in celle]
     giorni = []
 
+    oggi = oggi_locale()
     for avanti in range(8):
         giorno = giorno_base + datetime.timedelta(days=avanti)
         piogge = []
         for chiave in celle:
-            valore = somma_finestra(
-                giornaliere.get(chiave, {}), giorno,
-                superficie["finestra"][0], superficie["finestra"][1])
+            valore = somma_pesata(giornaliere.get(chiave, {}), giorno,
+                                  superficie["pesi_pioggia"], oggi)
             piogge.append(round(float(valore), 2) if valore is not None else None)
 
         bersagli = {}
@@ -720,7 +741,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         "riferimenti": riferimenti,
         "generata": datetime.datetime.now(
             ZoneInfo("Europe/Rome")).isoformat(timespec="minutes"),
-        "finestra": "pioggia fra 21 e 7 giorni prima",
+        "finestra": "pioggia pesata, picco 12-16 giorni prima",
     }
     dati_json = json.dumps(dati, ensure_ascii=False, separators=(",", ":"))
     foreste_json = "null"
@@ -785,8 +806,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .legenda { position:absolute; z-index:1000; right:14px; bottom:23px; width:230px; padding:10px 12px;
       border-radius:10px; background:rgba(251,250,246,.94); box-shadow:0 3px 16px rgba(20,36,25,.18); font-size:11px; }
     .legenda b { display:block; margin-bottom:6px; }
-    .gradiente { height:10px; border-radius:6px; background:linear-gradient(90deg,#a50026,#ef6548,#fee08b,#91cf60,#006837); }
-    .numeri { display:flex; justify-content:space-between; margin-top:3px; color:#4e5a52; }
+    .fascia { display:flex; align-items:center; gap:7px; margin-top:4px; color:#3c463f; }
+    .tacca { width:22px; height:12px; border-radius:3px; flex:none; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
     .lettura { position:absolute; z-index:1000; left:14px; bottom:24px; min-width:270px; padding:9px 11px;
       border-radius:9px; background:rgba(251,250,246,.94); box-shadow:0 3px 16px rgba(20,36,25,.18);
       font-size:12px; line-height:1.42; pointer-events:none; }
@@ -828,13 +849,19 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         <button id="base-satellite" data-base="satellite" aria-pressed="false">Satellite</button>
       </div>
       <button class="toggle-alberi" id="toggle-alberi" aria-pressed="false">Specie arboree</button>
-      <span class="nota-modello">Pioggia accumulata 21–7 giorni prima</span>
+      <span class="nota-modello">Pioggia pesata · picco 12–16 giorni prima</span>
       <span id="aggiornata"></span>
       <span id="riepilogo">Calcolo…</span>
     </div>
   </section>
   <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti.</span></div>
-  <div class="legenda"><b>Percentile stagionale</b><div class="gradiente"></div><div class="numeri"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div>
+  <div class="legenda"><b>Percentile stagionale</b>
+    <div class="fascia"><span class="tacca" style="background:#006837"></span>90–100 · eccezionale</div>
+    <div class="fascia"><span class="tacca" style="background:#91cf60"></span>75–90 · da andarci</div>
+    <div class="fascia"><span class="tacca" style="background:#fee08b"></span>50–75 · sopra la tipica</div>
+    <div class="fascia"><span class="tacca" style="background:#ef6548"></span>25–50 · sotto la tipica</div>
+    <div class="fascia"><span class="tacca" style="background:#a50026"></span>0–25 · da evitare</div>
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
@@ -902,13 +929,14 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     }).bindTooltip(p.nome, { permanent:true, direction:'right',
       className:'etichetta-luogo', offset:[6,0] }).addTo(luoghi));
 
-    const palette = [[0,'#a50026'],[25,'#ef6548'],[50,'#fee08b'],[75,'#91cf60'],[100,'#006837']];
+    // Fasce discrete, non un gradiente: con AUC ~0.63 il modello non
+    // distingue differenze piu' fini di cosi', e il colore non deve
+    // suggerire il contrario. Il valore esatto resta nel riquadro di lettura.
+    const fasce = [[25,'#a50026'],[50,'#ef6548'],[75,'#fee08b'],[90,'#91cf60'],[Infinity,'#006837']];
     function rgb(hex) { return [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)); }
     function colore(v) {
-      let i=0; while (i<palette.length-2 && v>palette[i+1][0]) i++;
-      const a=palette[i], b=palette[i+1], t=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0])));
-      const ca=rgb(a[1]), cb=rgb(b[1]);
-      return ca.map((n,j) => Math.round(n+(cb[j]-n)*t));
+      for (const coppia of fasce) if (v < coppia[0]) return rgb(coppia[1]);
+      return rgb(fasce[fasce.length-1][1]);
     }
     function interpolato(la,lo,campo) {
       let x=(lo-lon[0])/(lon[lon.length-1]-lon[0])*(lon.length-1);
@@ -1017,7 +1045,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       const box=document.getElementById('lettura');
       if (p===null||m===null) box.innerHTML='<span class="coord">'+la.toFixed(5)+' N · '+lo.toFixed(5)+' E</span><br><span class="vuoto">Modello senza copertura in questo punto.</span>';
       else box.innerHTML='<span class="coord">'+la.toFixed(5)+' N · '+lo.toFixed(5)+' E</span><br>'+nomi[specieScelta]+
-        ': <b>'+p.toFixed(1)+'° percentile</b> · '+m.toFixed(2)+'×<br>Pioggia: '+(r===null?'n.d.':r.toFixed(1)+' mm')+
+        ': <b>'+p.toFixed(0)+'° percentile</b> · '+m.toFixed(2)+'×<br>Pioggia pesata: '+(r===null?'n.d.':r.toFixed(1)+' mm')+
         ' · Quota: '+(q===null?'n.d.':q.toFixed(0)+' m');
       if (alberiVisibili) {
         const foresta=tipoForesta(e.latlng);
@@ -1108,7 +1136,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
 
 
 def disegna(lat, lon, moltiplicatore, percentile, pioggia, quota, bersaglio,
-            giorno, percorso, finestra, quantili):
+            giorno, percorso, quantili):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -1182,8 +1210,8 @@ def disegna(lat, lon, moltiplicatore, percentile, pioggia, quota, bersaglio,
             assi[2].plot(lo, la, "o", color="black", markersize=3.5)
             assi[2].annotate(nome, (lo, la), fontsize=7.5,
                              xytext=(4, 3), textcoords="offset points")
-    assi[2].set_title(f"pioggia caduta fra {finestra[1]} e {finestra[0]} "
-                      f"giorni prima (mm)", fontsize=11)
+    assi[2].set_title("pioggia pesata sulle tre settimane prima (mm)",
+                      fontsize=11)
     assi[2].set_xlabel("longitudine", fontsize=9)
     barra3 = figura.colorbar(immagine3, ax=assi[2], pad=0.015)
     barra3.set_label("mm", fontsize=9)
@@ -1222,7 +1250,8 @@ def main():
         return 1
     with open(SUPERFICIE, encoding="utf-8") as f:
         superficie = json.load(f)
-    finestra = superficie["finestra"]
+    pesi = superficie["pesi_pioggia"]
+    ritardo_massimo = max(i for i, p in enumerate(pesi) if p > 0)
 
     if argomenti.giorno:
         giorno = datetime.date.fromisoformat(argomenti.giorno)
@@ -1233,14 +1262,14 @@ def main():
     ultimo_giorno = (giorno + datetime.timedelta(days=7)
                      if argomenti.interattiva else giorno)
     if ultimo_giorno > oggi + datetime.timedelta(days=7):
-        print("oltre sette giorni avanti la finestra pescherebbe in giorni non")
-        print("ancora accaduti: servirebbero previsioni, non pioggia gia' caduta")
+        print("oltre sette giorni avanti troppa parte della finestra cadrebbe")
+        print("in giorni non ancora accaduti: il punteggio non sarebbe onesto")
         return 1
     # Quanto storico serve davvero: dal giorno da valutare, indietro fino
     # all'inizio della finestra, piu' un piccolo margine. Chiedere piu' del
     # necessario non aggiunge niente e fa scattare prima il limite di traffico.
     avanti = (giorno - oggi).days
-    giorni_passati = max(finestra[1] - avanti + 4, 10)
+    giorni_passati = max(ritardo_massimo + 1 - avanti + 4, 10)
 
     passo = argomenti.passo
     dpi = argomenti.dpi
@@ -1283,7 +1312,7 @@ def main():
         for (la, lo), risposta in zip(blocco, risposte):
             giornaliera = in_date(risposta)
             giornaliere[(la, lo)] = giornaliera
-            valore = somma_finestra(giornaliera, giorno, finestra[0], finestra[1])
+            valore = somma_pesata(giornaliera, giorno, pesi, oggi)
             if valore is not None:
                 pioggia[(la, lo)] = valore
             if "elevation" in risposta:
@@ -1373,7 +1402,7 @@ def main():
             nome_file = os.path.join(
                 CARTELLA, f"mappa_{bersaglio}_{giorno.isoformat()}.png")
             disegna(lat, lon, moltiplicatore, percentile, pioggia, quota,
-                    bersaglio, giorno, nome_file, finestra, quantili)
+                    bersaglio, giorno, nome_file, quantili)
 
     return 0
 

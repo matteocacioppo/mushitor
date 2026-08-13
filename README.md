@@ -11,18 +11,27 @@ superficie continua: non sono quadrati di osservazioni storiche.
 Per ogni punto della griglia (~5,5 km) il generatore:
 
 1. scarica da Open-Meteo la pioggia giornaliera reale;
-2. somma la pioggia caduta tra 21 e 7 giorni prima del giorno selezionato;
-3. passa giorno dell'anno e pioggia accumulata alla superficie del modello;
+2. la somma con pesi trapezoidali: peso pieno 12–16 giorni prima del giorno
+   selezionato, rampe lineari fino a zero a 2 e 26 giorni (la somma dei pesi
+   vale 14, come la vecchia finestra netta 7–21);
+3. passa giorno dell'anno e pioggia pesata alla superficie del modello;
 4. mostra moltiplicatore e percentile stagionale, interpolando bilinearmente
-   fra i punti meteo adiacenti per il punto esatto sotto il mouse.
+   fra i punti meteo adiacenti per il punto esatto sotto il mouse. Il colore
+   e' a cinque fasce discrete: con questa capacita' discriminante il modello
+   non distingue differenze piu' fini, e il colore non deve suggerirlo.
 
 I ritrovamenti storici sono stati usati per addestrare la superficie in
 `validazione/superficie.json`; non vengono riscaricati durante ogni aggiornamento.
 Il modello deriva da 4.694 giornate di ritrovamento di *Boletus* e
-*Macrolepiota* in 241 localita europee (2010–2026). La pioggia 7–21 giorni prima
-ha ottenuto AUC 0,627 per i porcini e 0,637 per le mazze. È uno strumento
-esplorativo, non una garanzia di ritrovamento; il trasferimento alla Marsica non
-è stato validato con un campione locale sufficiente.
+*Macrolepiota* in 241 localita europee (2010–2026). La finestra trapezoidale è
+stata scelta su confronti appaiati (stesso luogo, stessa settimana dell'anno,
+anni diversi): batte la vecchia finestra netta 7–21 nel 100% delle repliche
+bootstrap per i porcini (ΔAUC +0,008) e nel 98% per le mazze (+0,004), e rende
+continua l'evoluzione della mappa da un giorno all'altro (salto massimo di
+percentile da 31 a 8 punti). AUC con validazione un-anno-fuori: 0,626 porcini,
+0,603 mazze. È uno strumento esplorativo, non una garanzia di ritrovamento; il
+trasferimento alla Marsica non è stato validato con un campione locale
+sufficiente.
 
 La vista “Specie arboree” usa la Carta tipologico-forestale della Regione
 Abruzzo (rilievo 2006, edizione 2009). L'immagine è incorporata per evitare il
