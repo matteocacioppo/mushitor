@@ -794,12 +794,15 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .base button { appearance:none; border:0; border-radius:6px; padding:5px 8px; cursor:pointer;
       background:transparent; color:#4d5850; font:700 11px/1 system-ui,sans-serif; }
     .base button[aria-pressed="true"] { background:white; color:#143e29; box-shadow:0 1px 4px rgba(0,0,0,.15); }
-    .toggle-alberi { display:flex; align-items:center; gap:6px; border:0; border-radius:8px; padding:6px 9px;
+    .toggle-alberi { position:relative; display:flex; align-items:center; gap:6px; border:0; border-radius:8px; padding:6px 9px;
       cursor:pointer; background:#e9ece6; color:#4d5850; font:700 11px/1 system-ui,sans-serif; }
-    .toggle-alberi::before { content:''; width:25px; height:14px; border-radius:9px; background:#aeb6b0;
+    .toggle-alberi::before { content:''; flex:none; width:25px; height:14px; border-radius:9px; background:#aeb6b0;
       box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); transition:.15s; }
-    .toggle-alberi::after { content:''; position:absolute; width:10px; height:10px; border-radius:50%;
-      margin-left:2px; background:white; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:.15s; }
+    /* Il pomello e' ancorato alla pillola (il bottone e' il riferimento):
+       a riposo 2px dal bordo sinistro, attivo 2px da quello destro. */
+    .toggle-alberi::after { content:''; position:absolute; left:11px; top:50%; margin-top:-5px;
+      width:10px; height:10px; border-radius:50%;
+      background:white; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:.15s; }
     .toggle-alberi[aria-pressed="true"] { color:#143e29; background:#dce9df; }
     .toggle-alberi[aria-pressed="true"]::before { background:#2e7049; }
     .toggle-alberi[aria-pressed="true"]::after { transform:translateX(11px); }
@@ -854,7 +857,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       <span id="riepilogo">Calcolo…</span>
     </div>
   </section>
-  <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti.</span></div>
+  <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate.</span></div>
   <div class="legenda"><b>Percentile stagionale</b>
     <div class="fascia"><span class="tacca" style="background:#006837"></span>90–100 · eccezionale</div>
     <div class="fascia"><span class="tacca" style="background:#91cf60"></span>75–90 · da andarci</div>
@@ -1073,6 +1076,25 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         : {testo:'tipologia non identificata',attenuato:true};
     }
     mappa.on('mousemove click',mostraValori);
+
+    // Un clic copia le coordinate del punto, pronte da incollare in un
+    // navigatore. La conferma compare nel riquadro di lettura per un attimo.
+    let attesaCopia=null;
+    mappa.on('click',e => {
+      if (!bounds.contains(e.latlng)) return;
+      const testo=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);
+      const conferma=ok => {
+        const box=document.getElementById('lettura');
+        box.insertAdjacentHTML('beforeend','<br><b>'+(ok
+          ? '📋 coordinate copiate: '+testo
+          : 'copia non riuscita, coordinate: '+testo)+'</b>');
+        clearTimeout(attesaCopia);
+        attesaCopia=setTimeout(() => { if (ultimoPunto) mostraValori({latlng:ultimoPunto}); },1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(testo).then(() => conferma(true),() => conferma(false));
+      else conferma(false);
+    });
     mappa.on('mouseout',() => { ultimoPunto=null; document.getElementById('lettura').innerHTML='<span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti.</span>'; });
     L.control.scale({imperial:false,position:'bottomright'}).addTo(mappa);
 
