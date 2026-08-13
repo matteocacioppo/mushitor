@@ -2,15 +2,20 @@
 
 Mappa dei funghi per la Marsica.
 
-Mappa interattiva per confrontare, da oggi a sette giorni avanti, le condizioni
-per porcini e *Macrolepiota*. Il colore e i valori sotto il mouse sono una
+Mappa interattiva per confrontare, da oggi a nove giorni avanti, le condizioni
+per porcini e *Macrolepiota*. La finestra di pioggia non viene mai tagliata:
+le date future sono coperte dalle previsioni Open-Meteo (al massimo il 15% del
+peso, a +9, tutto entro 6 giorni di previsione), e la pagina mostra accanto
+alla data la quota che viene da previsione invece che da misura. Il colore e i valori sotto il mouse sono una
 superficie continua: non sono quadrati di osservazioni storiche.
 
 ## Che cosa calcola
 
 Per ogni punto della griglia (~5,5 km) il generatore:
 
-1. scarica da Open-Meteo la pioggia giornaliera reale;
+1. scarica da Open-Meteo la pioggia giornaliera misurata (archivio) e quella
+   prevista per i prossimi giorni (forecast), usata solo per le date future
+   della finestra;
 2. la somma con pesi trapezoidali: peso pieno 12–16 giorni prima del giorno
    selezionato, rampe lineari fino a zero a 2 e 26 giorni (la somma dei pesi
    vale 14, come la vecchia finestra netta 7–21);
@@ -96,6 +101,7 @@ salva tre screenshot locali.
 ## Fonti
 
 - Meteo operativo: [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
+  e [Forecast API](https://open-meteo.com/en/docs) per le date future della finestra
 - Ritrovamenti per l'addestramento: [GBIF Occurrence API](https://techdocs.gbif.org/en/openapi/v1/occurrence)
 - Cartografia di base: OpenStreetMap, CARTO ed Esri World Imagery
 - Carta tipologico-forestale: Regione Abruzzo

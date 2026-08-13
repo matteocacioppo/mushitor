@@ -239,7 +239,7 @@ try {
   const viste=[];
   for (const specie of ['porcini','mazze']) {
     await valuta(cdp,`(document.querySelector('#specie-${specie}').click(),true)`);
-    for (let giorno=0;giorno<=7;giorno++) {
+    for (let giorno=0;giorno<=9;giorno++) {
       await valuta(cdp,`(() => { const e=document.querySelector('#giorno'); e.value='${giorno}'; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
       const stato=await attendiRender(cdp,giorno,specie);
       const campione=await valuta(cdp,'window.__funghiMap.campione(42.03,13.43)');
@@ -255,7 +255,7 @@ try {
     rendered:document.body.dataset.rendered,raster:document.querySelector('.leaflet-image-layer')?.naturalWidth || 0,
     data:document.querySelector('#data-scelta').textContent
   })`);
-  if (finale.slider!=='7'||finale.mazze!=='true'||finale.giorno!=='7'||finale.specie!=='mazze'||finale.rendered!=='true'||finale.raster<800)
+  if (finale.slider!=='9'||finale.mazze!=='true'||finale.giorno!=='9'||finale.specie!=='mazze'||finale.rendered!=='true'||finale.raster<800)
     throw new Error('Vista finale non valida: '+JSON.stringify(finale));
   const hoverFinale=await valuta(cdp,"document.querySelector('#lettura').textContent");
   if (!hoverFinale.includes('Macrolepiota') || hoverFinale.includes('Porcini:'))

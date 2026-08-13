@@ -23,7 +23,7 @@ def main():
     immagine = estrai(
         testo, "    const immagineForesteUrl = ", ";\n    const passoLat")
 
-    assert len(dati["giorni"]) == 8, "devono esserci oggi e i sette giorni avanti"
+    assert len(dati["giorni"]) == 10, "devono esserci oggi e i nove giorni avanti"
     oggi = datetime.datetime.now(ZoneInfo("Europe/Rome")).date()
     assert dati["giorni"][0]["data"] == oggi.isoformat(), "giorno zero non e' oggi"
     numero_celle = len(dati["lat"]) * len(dati["lon"])
@@ -33,6 +33,9 @@ def main():
         data_attesa = oggi + datetime.timedelta(days=avanti)
         assert giorno["avanti"] == avanti
         assert giorno["data"] == data_attesa.isoformat()
+        assert 0 <= giorno["previsione"] <= 15, (
+            f"quota di previsione fuori soglia a +{avanti}: la finestra non "
+            "deve mai dipendere dalle previsioni per piu' del 15%")
         assert len(giorno["pioggia"]) == numero_celle
         assert all(valore is not None for valore in giorno["pioggia"]), (
             f"meteo incompleto a +{avanti}")
@@ -54,7 +57,7 @@ def main():
     assert "World_Imagery" in testo and "openstreetmap.org" in testo
 
     print(
-        f"OK: {numero_celle} celle, 8 giorni, 2 specie, "
+        f"OK: {numero_celle} celle, 10 giorni, 2 specie, "
         f"{len(foreste['tipologie'])} tipologie forestali, dati del {oggi}"
     )
     return 0

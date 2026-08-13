@@ -3,14 +3,16 @@
 #
 #   ./aggiorna_mappe.sh
 #
-# Il cursore nella pagina va da oggi a 7 giorni avanti e il selettore passa
-# fra porcini e Macrolepiota. La finestra usa pioggia gia' caduta 21-7 giorni
-# prima, quindi non deve inventare previsioni meteorologiche.
+# Il cursore nella pagina va da oggi a 9 giorni avanti e il selettore passa
+# fra porcini e Macrolepiota. La finestra (trapezio con picco 12-16 giorni
+# prima) non viene mai tagliata: pioggia misurata per il passato, prevista
+# per le date future (al massimo il 15% del peso, a +9; la pagina mostra la
+# quota accanto alla data).
 
 set -u
 cd "$(dirname "$0")"
 
-echo "Scarico il meteo aggiornato e preparo la mappa da oggi a +7 giorni..."
+echo "Scarico il meteo aggiornato e preparo la mappa da oggi a +9 giorni..."
 echo "(176 punti in una richiesta sola: di solito basta qualche secondo)"
 echo
 

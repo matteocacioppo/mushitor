@@ -35,10 +35,13 @@ SUPERFICIE = os.path.join(CARTELLA, "validazione", "superficie.json")
 FORESTE_IMMAGINE = os.path.join(CARTELLA, "assets", "foreste_marsica.png")
 FORESTE_METADATI = os.path.join(CARTELLA, "assets", "foreste_marsica.json")
 
-# Per le mappe fino a 7 giorni avanti serve solo pioggia gia' caduta. L'archivio
-# accetta le stesse richieste batch della forecast API, ma non ha il suo limite
-# aggressivo sulle richieste con molti punti.
+# Due sorgenti: l'archivio per la pioggia gia' caduta (accetta richieste batch
+# senza il limite aggressivo della forecast API sui molti punti) e le
+# previsioni per le date future della finestra. Cosi' la finestra e' sempre
+# completa: misurata nel passato, prevista nel futuro, mai tagliata.
 METEO = "https://archive-api.open-meteo.com/v1/archive"
+METEO_PREVISIONE = "https://api.open-meteo.com/v1/forecast"
+GIORNI_PREVISIONE = 16    # il massimo dell'API: oggi + 15 giorni futuri
 
 # Il riquadro meteorologico: resta ampio per non cambiare il calcolo del
 # territorio, ma le mappe HD mostrano una porzione piu' leggibile della Marsica
@@ -116,7 +119,7 @@ def griglia(passo, lat_min=LAT_MIN, lat_max=LAT_MAX,
     return lat, lon
 
 
-def chiedi_blocco(punti, giorni_passati, tentativi=6):
+def chiedi_blocco(punti, giorni_passati, tentativi=6, previsione=False):
     """Un'unica richiesta per molti punti: il servizio accetta liste.
 
     Con la griglia fitta le richieste diventano una trentina, e a un certo
@@ -124,17 +127,24 @@ def chiedi_blocco(punti, giorni_passati, tentativi=6):
     Senza nuovi tentativi la mappa esce con dei buchi, e i buchi sono peggio
     di un'attesa: sembrano zone senza dati quando invece sono zone non
     chieste. Quindi riprovo aspettando ogni volta di piu'.
+
+    Con `previsione` interroga la forecast API: stessi punti, pioggia
+    giornaliera PREVISTA da oggi a +15.
     """
     parametri = {
         "latitude": ",".join(f"{la}" for la, lo in punti),
         "longitude": ",".join(f"{lo}" for la, lo in punti),
         "daily": "precipitation_sum",
-        "start_date": (oggi_locale()
-                       - datetime.timedelta(days=giorni_passati)).isoformat(),
-        "end_date": oggi_locale().isoformat(),
         "timezone": "Europe/Rome",
     }
-    indirizzo = METEO + "?" + urllib.parse.urlencode(parametri)
+    if previsione:
+        parametri["forecast_days"] = str(GIORNI_PREVISIONE)
+        indirizzo = METEO_PREVISIONE + "?" + urllib.parse.urlencode(parametri)
+    else:
+        parametri["start_date"] = (
+            oggi_locale() - datetime.timedelta(days=giorni_passati)).isoformat()
+        parametri["end_date"] = oggi_locale().isoformat()
+        indirizzo = METEO + "?" + urllib.parse.urlencode(parametri)
     for tentativo in range(tentativi):
         try:
             richiesta = urllib.request.Request(
@@ -156,7 +166,7 @@ def chiedi_blocco(punti, giorni_passati, tentativi=6):
     raise RuntimeError("richiesta fallita dopo tutti i tentativi")
 
 
-def somma_pesata(giornaliera, giorno, pesi, oggi):
+def somma_pesata(giornaliera, giorno, pesi):
     """La pioggia che conta: ogni giorno di ritardo pesato dal trapezio.
 
     I pesi vengono da superficie.json e sono gli stessi usati per addestrare
@@ -165,11 +175,11 @@ def somma_pesata(giornaliera, giorno, pesi, oggi):
     somma da un giorno all'altro e il percentile saltava anche di 30 punti;
     con le rampe entra ed esce al 10% al giorno.
 
-    Le date oltre `oggi` sono pioggia non ancora caduta: contano zero senza
-    essere "dati mancanti" (la coda recente della finestra pesa al massimo il
-    7% del totale a +7 giorni; i refresh ogni sei ore la incorporano man mano
-    che cade). Solo i giorni passati assenti dall'archivio sono mancanti
-    davvero, e oltre il 15% del peso la somma non e' piu' affidabile.
+    La finestra non viene mai tagliata: `giornaliera` contiene la pioggia
+    misurata per il passato e quella PREVISTA per le date future, scaricate
+    insieme. Qualunque data assente (archivio in ritardo, previsioni non
+    disponibili) oltre il 15% del peso invalida la cella: meglio nessun
+    numero che un numero calcolato su una finestra monca.
     """
     totale = 0.0
     peso_mancante = 0.0
@@ -181,7 +191,7 @@ def somma_pesata(giornaliera, giorno, pesi, oggi):
         data = giorno - datetime.timedelta(days=indietro)
         if data in giornaliera:
             totale += peso * giornaliera[data]
-        elif data <= oggi:
+        else:
             peso_mancante += peso
     if peso_mancante > 0.15 * peso_totale:
         return None
@@ -685,13 +695,18 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
              for la, lo in celle]
     giorni = []
 
+    # Fino a +9: le date future della finestra sono coperte dalle previsioni
+    # (a +9 pesano il 15%, tutte entro 6 giorni, dove le previsioni di
+    # pioggia sono ancora affidabili). Oltre, la quota di previsione
+    # crescerebbe e il punteggio non sarebbe piu' una misura.
     oggi = oggi_locale()
-    for avanti in range(8):
+    peso_totale_finestra = sum(p for p in superficie["pesi_pioggia"] if p > 0)
+    for avanti in range(10):
         giorno = giorno_base + datetime.timedelta(days=avanti)
         piogge = []
         for chiave in celle:
             valore = somma_pesata(giornaliere.get(chiave, {}), giorno,
-                                  superficie["pesi_pioggia"], oggi)
+                                  superficie["pesi_pioggia"])
             piogge.append(round(float(valore), 2) if valore is not None else None)
 
         bersagli = {}
@@ -719,9 +734,16 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
                 "massimo": round(max(validi), 1) if validi else None,
             }
 
+        # quanta parte del peso della finestra cade su date ancora future,
+        # cioe' su pioggia prevista e non misurata: e' uguale per tutte le
+        # celle e la pagina la mostra accanto alla data
+        peso_previsto = sum(
+            p for i, p in enumerate(superficie["pesi_pioggia"])
+            if p > 0 and giorno - datetime.timedelta(days=i) > oggi)
         giorni.append({
             "avanti": avanti,
             "data": giorno.isoformat(),
+            "previsione": round(100 * peso_previsto / peso_totale_finestra),
             "pioggia": piogge,
             "bersagli": bersagli,
         })
@@ -786,6 +808,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .giorni { min-width:0; }
     #giorno { width:100%; margin:0; accent-color:var(--green); cursor:pointer; }
     .tacche { display:flex; justify-content:space-between; padding:2px 2px 0; color:#647068; font-size:10px; }
+    .tacche .parziale { color:#b07a2a; }
     .stato { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; color:#58645c; font-size:11px; }
     #aggiornata { color:#6b776f; white-space:nowrap; }
     #riepilogo { font-weight:650; color:#34453a; }
@@ -816,6 +839,12 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       font-size:12px; line-height:1.42; pointer-events:none; }
     .lettura .coord { font-weight:750; }
     .lettura .vuoto { color:#647068; }
+    .toast { position:absolute; z-index:1200; left:50%; bottom:96px; transform:translate(-50%,8px);
+      background:rgba(24,33,27,.93); color:#f2f5f1; padding:10px 16px; border-radius:9px;
+      font-size:13px; font-weight:650; text-align:center; max-width:86vw;
+      box-shadow:0 6px 20px rgba(0,0,0,.3); opacity:0; pointer-events:none;
+      transition:opacity .25s, transform .25s; }
+    .toast.visibile { opacity:1; transform:translate(-50%,0); }
     .etichetta-luogo { background:rgba(255,255,255,.87); border:0; box-shadow:0 1px 3px rgba(0,0,0,.18);
       color:#1f2922; font-size:11px; font-weight:750; padding:2px 5px; }
     .etichetta-luogo:before { display:none; }
@@ -823,11 +852,19 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     .leaflet-image-layer { image-rendering:auto; }
     @media (max-width:700px) {
       .pannello { top:10px; left:48px; width:calc(100vw - 58px); padding:11px; }
-      .testata { margin-bottom:8px; } h1 { font-size:18px; }
+      .testata { margin-bottom:8px; align-items:flex-start; } h1 { font-size:18px; }
+      #data-scelta { white-space:normal; text-align:right; line-height:1.25; }
       .riga { grid-template-columns:1fr; gap:8px; }
+      .stato { flex-wrap:wrap; }
       .stato .nota-modello { display:none; }
-      .legenda { right:8px; bottom:20px; width:180px; }
-      .lettura { left:8px; bottom:78px; min-width:0; max-width:240px; }
+      /* bersagli tattili piu' grandi: le dita non sono un puntatore */
+      .specie button { padding:12px 10px; }
+      .base button { padding:9px 11px; }
+      .toggle-alberi { padding:9px 9px; }
+      #giorno { height:30px; }
+      .legenda { right:8px; bottom:20px; width:180px; font-size:10px; }
+      .lettura { left:8px; bottom:84px; min-width:0; max-width:250px; font-size:11px; }
+      .toast { bottom:160px; }
       .leaflet-control-layers { display:none; }
     }
   </style>
@@ -842,8 +879,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         <button id="specie-mazze" data-specie="mazze" aria-pressed="false">Macrolepiota</button>
       </div>
       <div class="giorni">
-        <input id="giorno" type="range" min="0" max="7" step="1" value="0" aria-label="Giorni avanti">
-        <div class="tacche"><span>oggi</span><span>+1</span><span>+2</span><span>+3</span><span>+4</span><span>+5</span><span>+6</span><span>+7</span></div>
+        <input id="giorno" type="range" min="0" max="9" step="1" value="0" aria-label="Giorni avanti">
+        <div class="tacche"><span>oggi</span><span>+1</span><span>+2</span><span>+3</span><span>+4</span><span>+5</span><span>+6</span><span>+7</span><span class="parziale">+8</span><span class="parziale">+9</span></div>
       </div>
     </div>
     <div class="stato">
@@ -858,6 +895,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     </div>
   </section>
   <div class="lettura" id="lettura"><span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate.</span></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="legenda"><b>Percentile stagionale</b>
     <div class="fascia"><span class="tacca" style="background:#006837"></span>90–100 · eccezionale</div>
     <div class="fascia"><span class="tacca" style="background:#91cf60"></span>75–90 · da andarci</div>
@@ -876,7 +914,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     const lat = dati.lat, lon = dati.lon;
     const nomi = { porcini:'Porcini', mazze:'Macrolepiota' };
     const parametri = new URLSearchParams(location.search);
-    let giornoScelto = Math.max(0, Math.min(7, Number(parametri.get('giorno')) || 0));
+    let giornoScelto = Math.max(0, Math.min(9, Number(parametri.get('giorno')) || 0));
     let specieScelta = parametri.get('specie') === 'mazze' ? 'mazze' : 'porcini';
     let baseScelta = parametri.get('base') === 'satellite' ? 'satellite' : 'mappa';
     let alberiVisibili = parametri.get('alberi') === '1';
@@ -960,7 +998,8 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       const c=campiCorrenti();
       document.getElementById('giorno').value=giornoScelto;
       document.getElementById('data-scelta').textContent=(giornoScelto===0?'Oggi · ':'+'+giornoScelto+' giorni · ')+
-        new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short'}).format(new Date(c.giorno.data+'T12:00:00'));
+        new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'numeric',month:'short'}).format(new Date(c.giorno.data+'T12:00:00'))+
+        (c.giorno.previsione>0?' · '+c.giorno.previsione+'% previsione':'');
       const riepilogo=document.getElementById('riepilogo');
       riepilogo.textContent='max '+
         (c.statistiche.massimo===null?'n.d.':c.statistiche.massimo.toFixed(0)+'° percentile');
@@ -1007,7 +1046,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
       clearTimeout(attesa); document.body.dataset.rendered='false'; aggiornaTesti();
       attesa=setTimeout(renderizza,25);
     }
-    function scegliGiorno(v) { giornoScelto=Math.max(0,Math.min(7,Number(v))); programmaRender(); }
+    function scegliGiorno(v) { giornoScelto=Math.max(0,Math.min(9,Number(v))); programmaRender(); }
     function scegliSpecie(v) { if (v!=='porcini'&&v!=='mazze') return; specieScelta=v; programmaRender(); }
     function aggiornaStileSuperficie() {
       if (!superficie?.getElement()) return;
@@ -1077,25 +1116,37 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
     }
     mappa.on('mousemove click',mostraValori);
 
-    // Un clic copia le coordinate del punto, pronte da incollare in un
-    // navigatore. La conferma compare nel riquadro di lettura per un attimo.
-    let attesaCopia=null;
+    // Sul telefono non esiste il passaggio del mouse: il tocco fa entrambe
+    // le cose, mostra i valori e copia le coordinate.
+    const schermoTattile=window.matchMedia('(pointer: coarse)').matches;
+    const MESSAGGIO_VUOTO=schermoTattile
+      ? 'Tocca la mappa per leggere i valori nel punto; il tocco copia anche le coordinate.'
+      : 'Passa il mouse sulla superficie per coordinate e valori esatti. Un clic copia le coordinate.';
+    document.querySelector('#lettura .vuoto').textContent=MESSAGGIO_VUOTO;
+
+    let attesaToast=null;
+    function mostraToast(testo,durata) {
+      const toast=document.getElementById('toast');
+      toast.textContent=testo;
+      toast.classList.add('visibile');
+      clearTimeout(attesaToast);
+      attesaToast=setTimeout(() => toast.classList.remove('visibile'),durata||3000);
+    }
+
+    // Un clic (o un tocco) copia le coordinate del punto, pronte da
+    // incollare in un navigatore; la finestrella conferma per qualche
+    // secondo. Se il browser nega gli appunti, le coordinate restano
+    // leggibili nella finestrella piu' a lungo, da copiare a mano.
     mappa.on('click',e => {
       if (!bounds.contains(e.latlng)) return;
       const testo=e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);
-      const conferma=ok => {
-        const box=document.getElementById('lettura');
-        box.insertAdjacentHTML('beforeend','<br><b>'+(ok
-          ? '📋 coordinate copiate: '+testo
-          : 'copia non riuscita, coordinate: '+testo)+'</b>');
-        clearTimeout(attesaCopia);
-        attesaCopia=setTimeout(() => { if (ultimoPunto) mostraValori({latlng:ultimoPunto}); },1600);
-      };
       if (navigator.clipboard && navigator.clipboard.writeText)
-        navigator.clipboard.writeText(testo).then(() => conferma(true),() => conferma(false));
-      else conferma(false);
+        navigator.clipboard.writeText(testo).then(
+          () => mostraToast('📋 Coordinate salvate negli appunti: '+testo),
+          () => mostraToast('Copia non riuscita — coordinate: '+testo,6000));
+      else mostraToast('Copia non disponibile — coordinate: '+testo,6000);
     });
-    mappa.on('mouseout',() => { ultimoPunto=null; document.getElementById('lettura').innerHTML='<span class="vuoto">Passa il mouse sulla superficie per coordinate e valori esatti.</span>'; });
+    mappa.on('mouseout',() => { ultimoPunto=null; document.getElementById('lettura').innerHTML='<span class="vuoto"></span>'; document.querySelector('#lettura .vuoto').textContent=MESSAGGIO_VUOTO; });
     L.control.scale({imperial:false,position:'bottomright'}).addTo(mappa);
 
     // La data di generazione resta visibile: se gli aggiornamenti automatici
@@ -1127,7 +1178,7 @@ def disegna_html_interattivo(lat, lon, giornaliere, quota, superficie,
         let viste=0;
         for (const specie of ['porcini','mazze']) {
           document.querySelector('#specie-'+specie).click();
-          for (let giorno=0;giorno<=7;giorno++) {
+          for (let giorno=0;giorno<=9;giorno++) {
             const cursore=document.querySelector('#giorno');
             cursore.value=String(giorno);
             cursore.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1281,11 +1332,11 @@ def main():
         giorno = oggi_locale()
 
     oggi = oggi_locale()
-    ultimo_giorno = (giorno + datetime.timedelta(days=7)
+    ultimo_giorno = (giorno + datetime.timedelta(days=9)
                      if argomenti.interattiva else giorno)
-    if ultimo_giorno > oggi + datetime.timedelta(days=7):
-        print("oltre sette giorni avanti troppa parte della finestra cadrebbe")
-        print("in giorni non ancora accaduti: il punteggio non sarebbe onesto")
+    if ultimo_giorno > oggi + datetime.timedelta(days=9):
+        print("oltre nove giorni avanti piu' del 15% della finestra verrebbe")
+        print("da previsioni invece che da pioggia misurata: troppo, mi fermo")
         return 1
     # Quanto storico serve davvero: dal giorno da valutare, indietro fino
     # all'inizio della finestra, piu' un piccolo margine. Chiedere piu' del
@@ -1332,17 +1383,35 @@ def main():
             falliti.append(inizio)
             continue
         for (la, lo), risposta in zip(blocco, risposte):
-            giornaliera = in_date(risposta)
-            giornaliere[(la, lo)] = giornaliera
-            valore = somma_pesata(giornaliera, giorno, pesi, oggi)
-            if valore is not None:
-                pioggia[(la, lo)] = valore
+            giornaliere[(la, lo)] = in_date(risposta)
             if "elevation" in risposta:
                 quota[(la, lo)] = risposta["elevation"]
         print(f"  {min(inizio + PUNTI_PER_RICHIESTA, len(punti))}/{len(punti)} punti",
               flush=True)
         if inizio + PUNTI_PER_RICHIESTA < len(punti):
             time.sleep(1.5)      # non tempestare il servizio
+
+    # Le previsioni riempiono le date future della finestra: la pioggia
+    # misurata (archivio) resta l'unica fonte per oggi e il passato, la
+    # prevista copre da domani a +15. Nessuna coda della finestra tagliata.
+    print("  scarico le previsioni per le date future della finestra")
+    for inizio in range(0, len(punti), PUNTI_PER_RICHIESTA):
+        blocco = punti[inizio:inizio + PUNTI_PER_RICHIESTA]
+        try:
+            risposte = chiedi_blocco(blocco, giorni_passati, previsione=True)
+        except Exception as errore:
+            print(f"  previsioni, blocco {inizio}: FALLITO ({errore})")
+            falliti.append(inizio)
+            continue
+        for (la, lo), risposta in zip(blocco, risposte):
+            if (la, lo) not in giornaliere:
+                continue
+            giornaliera = giornaliere[(la, lo)]
+            for data, valore in in_date(risposta).items():
+                if data > oggi and data not in giornaliera:
+                    giornaliera[data] = valore
+        if inizio + PUNTI_PER_RICHIESTA < len(punti):
+            time.sleep(1.5)
 
     if not giornaliere:
         print("nessun dato ricevuto")
@@ -1353,13 +1422,18 @@ def main():
               "averla completa.")
         return 1
     else:
-        print(f"  tutti i {len(punti)} punti scaricati")
+        print(f"  tutti i {len(punti)} punti scaricati, con le previsioni")
+
+    for chiave, giornaliera in giornaliere.items():
+        valore = somma_pesata(giornaliera, giorno, pesi)
+        if valore is not None:
+            pioggia[chiave] = valore
 
     if argomenti.interattiva:
         lat_mappa = [v for v in lat if MAP_LAT_MIN <= v <= MAP_LAT_MAX]
         lon_mappa = [v for v in lon if MAP_LON_MIN <= v <= MAP_LON_MAX]
         nome_html = os.path.join(CARTELLA, "index.html")
-        print("\npreparo 8 giorni × 2 specie nella mappa interattiva")
+        print("\npreparo 10 giorni × 2 specie nella mappa interattiva")
         disegna_html_interattivo(lat_mappa, lon_mappa, giornaliere, quota,
                                  superficie, giorno, nome_html)
         return 0
