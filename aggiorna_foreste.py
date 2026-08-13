@@ -23,9 +23,16 @@ SERVIZIO = (
     "http://catasto.regione.abruzzo.it:6080/arcgis/rest/services/"
     "Agricoltura_Uso_Suolo/Categorie_e_Tipologie_Forestali/MapServer"
 )
-LAT_MIN, LAT_MAX = 41.75, 42.25
-LON_MIN, LON_MAX = 13.10, 13.85
-LARGHEZZA = 5000
+# Gli stessi confini del rettangolo colorato dei punteggi: la griglia dei
+# nodi (41.75-42.25, 13.10-13.85) allargata di mezzo passo (0.025 gradi) per
+# lato, perche' l'overlay della mappa si estende oltre i nodi estremi di
+# passo/2. Cosi' i due rettangoli coincidono esattamente.
+LAT_MIN, LAT_MAX = 41.725, 42.275
+LON_MIN, LON_MAX = 13.075, 13.875
+# Col riquadro allargato, a 5000 px la scala effettiva (che il servizio
+# calcola a 96 dpi) supera di un soffio il minScale 1:50.000 del layer e
+# torna un PNG interamente trasparente. A 5400 px si sta a ~1:46.300.
+LARGHEZZA = 5400
 
 
 def mercatore(latitudine, longitudine):
